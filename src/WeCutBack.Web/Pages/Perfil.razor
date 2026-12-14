@@ -1,0 +1,7 @@
+@page "/perfil"
+@attribute [Authorize]
+@inherits PaginaBase
+@inject ApiService Api
+<h1>Mi perfil</h1><Avisos Error="@Error" Mensaje="@Mensaje" Ocupado="@Ocupado"/>
+@if(Usuario is not null){<p>@Usuario.Email · @Usuario.Rol</p><EditForm Model="@Datos" OnValidSubmit="Guardar" class="form narrow"><DataAnnotationsValidator/><ValidationSummary/><label>Nombre<InputText @bind-Value="Datos.Nombre"/></label><button disabled="@Ocupado">Guardar cambios</button></EditForm>}
+@code{UsuarioDto? Usuario;PerfilDto Datos=new();protected override Task OnInitializedAsync()=>Ejecutar(async()=>{Usuario=await Api.Get<UsuarioDto>("api/auth/perfil");Datos.Nombre=Usuario.Nombre;});Task Guardar()=>Ejecutar(async()=>{await Api.Put("api/auth/perfil",Datos);Mensaje="Perfil actualizado.";});}

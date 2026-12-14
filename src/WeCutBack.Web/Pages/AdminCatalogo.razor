@@ -1,0 +1,31 @@
+@page "/admin/servicios"
+@page "/admin/productos"
+@page "/admin/imagenes"
+@attribute [Authorize(Roles="Administrador")]
+@inherits PaginaBase
+@inject ApiService Api
+@inject NavigationManager Nav
+<a href="/admin">← Administración</a><h1>Gestión de @Tipo</h1><Avisos Error="@Error" Mensaje="@Mensaje" Ocupado="@Ocupado"/>
+<button @onclick="Nuevo">Agregar @Singular</button>
+@if(Tipo=="servicios"){
+@foreach(var s in Servicios){<article class="list-row"><strong>@s.Nombre</strong><span>UYU @s.Precio · @s.DuracionMinutos min · @(s.Activo?"Activo":"Inactivo")</span><button class="secondary" @onclick="()=>Editar(s)">Editar</button></article>}
+@if(Editando){<EditForm Model="@Servicio" OnValidSubmit="Guardar" class="form"><DataAnnotationsValidator/><ValidationSummary/><h2>@(Servicio.Id==0?"Nuevo servicio":"Editar servicio")</h2><label>Nombre<InputText @bind-Value="Servicio.Nombre"/></label><label>Descripción<InputTextArea @bind-Value="Servicio.Descripcion"/></label><label>Precio UYU<InputNumber @bind-Value="Servicio.Precio" min="0"/></label><label>Duración general (minutos)<InputNumber @bind-Value="Servicio.DuracionMinutos" min="5" max="480" step="5"/></label><label class="inline"><InputCheckbox @bind-Value="Servicio.Activo"/>Activo</label><button disabled="@Ocupado">Guardar</button><button type="button" class="secondary" @onclick="()=>Editando=false">Cerrar edición</button></EditForm>}
+}
+@if(Tipo=="productos"){
+@foreach(var p in Productos){<article class="list-row"><strong>@p.Nombre</strong><span>UYU @p.Precio · Stock @p.Stock · @(p.Activo?"Activo":"Inactivo")</span><button class="secondary" @onclick="()=>Editar(p)">Editar</button></article>}
+@if(Editando){<EditForm Model="@Producto" OnValidSubmit="Guardar" class="form"><DataAnnotationsValidator/><ValidationSummary/><h2>@(Producto.Id==0?"Nuevo producto":"Editar producto")</h2><label>Nombre<InputText @bind-Value="Producto.Nombre"/></label><label>Descripción<InputTextArea @bind-Value="Producto.Descripcion"/></label><label>Precio UYU<InputNumber @bind-Value="Producto.Precio" min="0"/></label><label>Stock<InputNumber @bind-Value="Producto.Stock" min="0"/></label><CargarImagen Cargada="url=>Producto.ImagenUrl=url"/><label>URL de imagen<InputText @bind-Value="Producto.ImagenUrl"/></label><label class="inline"><InputCheckbox @bind-Value="Producto.Activo"/>Activo</label><button disabled="@Ocupado">Guardar</button><button type="button" class="secondary" @onclick="()=>Editando=false">Cerrar edición</button></EditForm>}
+}
+@if(Tipo=="imagenes"){
+@foreach(var i in Imagenes){<article class="list-row"><img class="thumb" src="@Api.Imagen(i.ImagenUrl)" alt="@i.TextoAlternativo"/><strong>@i.TextoAlternativo</strong><span>Orden @i.Orden · @(i.Activo?"Visible":"Oculta")</span><button class="secondary" @onclick="()=>Editar(i)">Editar</button></article>}
+@if(Editando){<EditForm Model="@Imagen" OnValidSubmit="Guardar" class="form"><DataAnnotationsValidator/><ValidationSummary/><h2>@(Imagen.Id==0?"Nueva imagen":"Editar imagen")</h2><CargarImagen Cargada="url=>Imagen.ImagenUrl=url"/><label>URL de imagen<InputText @bind-Value="Imagen.ImagenUrl"/></label><label>Texto alternativo<InputText @bind-Value="Imagen.TextoAlternativo"/></label><label>Orden<InputNumber @bind-Value="Imagen.Orden" min="0"/></label><label class="inline"><InputCheckbox @bind-Value="Imagen.Activo"/>Visible</label><button disabled="@Ocupado">Guardar</button><button type="button" class="secondary" @onclick="()=>Editando=false">Cerrar edición</button></EditForm>}
+}
+@code{
+string Tipo=>Nav.Uri.Split('/').Last();string Singular=>Tipo=="servicios"?"servicio":Tipo=="productos"?"producto":"imagen";string Ruta=>Tipo=="imagenes"?"imagenes-inicio":Tipo;
+bool Editando;ServicioDto Servicio=new();ProductoDto Producto=new();ImagenDto Imagen=new();List<ServicioDto> Servicios=[];List<ProductoDto> Productos=[];List<ImagenDto> Imagenes=[];
+protected override Task OnParametersSetAsync(){Editando=false;return Ejecutar(Cargar);}
+async Task Cargar(){if(Tipo=="servicios")Servicios=await Api.Get<List<ServicioDto>>("api/servicios?todos=true");if(Tipo=="productos")Productos=await Api.Get<List<ProductoDto>>("api/productos?todos=true");if(Tipo=="imagenes")Imagenes=await Api.Get<List<ImagenDto>>("api/imagenes-inicio?todos=true");}
+void Nuevo(){Servicio=new();Producto=new();Imagen=new();Editando=true;}
+T Copiar<T>(T x)=>System.Text.Json.JsonSerializer.Deserialize<T>(System.Text.Json.JsonSerializer.Serialize(x))!;
+void Editar(ServicioDto s){Servicio=Copiar(s);Editando=true;}void Editar(ProductoDto p){Producto=Copiar(p);Editando=true;}void Editar(ImagenDto i){Imagen=Copiar(i);Editando=true;}
+Task Guardar()=>Ejecutar(async()=>{object dto=Tipo=="servicios"?Servicio:Tipo=="productos"?Producto:Imagen;int id=Tipo=="servicios"?Servicio.Id:Tipo=="productos"?Producto.Id:Imagen.Id;if(id==0)await Api.Post<int>("api/"+Ruta,dto);else await Api.Put($"api/{Ruta}/{id}",dto);Editando=false;await Cargar();Mensaje="Cambios guardados.";});
+}

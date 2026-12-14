@@ -1,0 +1,20 @@
+@page "/login"
+@page "/registro"
+@inherits PaginaBase
+@inject ApiService Api
+@inject Sesion Sesion
+@inject NavigationManager Nav
+<h1>@(Registro?"Crear cuenta":"Iniciar sesión")</h1>
+<Avisos Error="@Error" Ocupado="@Ocupado"/>
+<EditForm Model="@Datos" OnValidSubmit="Enviar" class="form narrow"><DataAnnotationsValidator/><ValidationSummary/>
+@if(Registro){<label>Nombre<InputText @bind-Value="Datos.Nombre" autocomplete="name"/></label>}
+<label>Correo electrónico<InputText @bind-Value="Datos.Email" type="email" autocomplete="email"/></label>
+<label>Contraseña<InputText @bind-Value="Datos.Password" type="password" autocomplete="current-password"/></label>
+<button disabled="@Ocupado">@(Registro?"Registrarme":"Ingresar")</button>
+</EditForm>
+<p><a href="@(Registro?"/login":"/registro")">@(Registro?"Ya tengo una cuenta":"Crear una cuenta de cliente")</a></p>
+@code {
+RegistroDto Datos=new(){Nombre="Cliente"};
+bool Registro=>Nav.Uri.EndsWith("/registro");
+Task Enviar()=>Ejecutar(async()=>{if(Registro)await Api.Post<UsuarioDto>("api/auth/registro",Datos);var sesion=await Api.Post<SesionDto>("api/auth/login",Datos);await Sesion.GuardarAsync(sesion);Nav.NavigateTo("/");});
+}

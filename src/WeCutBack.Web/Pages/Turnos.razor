@@ -1,0 +1,19 @@
+@page "/mis-turnos"
+@attribute [Authorize]
+@inherits PaginaBase
+@inject ApiService Api
+@inject IJSRuntime JS
+<h1>Mis turnos</h1><Avisos Error="@Error" Mensaje="@Mensaje" Ocupado="@Ocupado"/>
+@foreach(var proximo in new[]{true,false}){
+<h2>@(proximo?"Próximos":"Anteriores y cancelados")</h2>
+@foreach(var t in Lista.Where(x=>(x.Inicio>DateTime.UtcNow.AddHours(-3)&&x.Estado=="Confirmado")==proximo)){
+<article class="list-row"><div><strong>@t.Inicio.ToString("dd/MM/yyyy · HH:mm") — @t.Fin.ToString("HH:mm")</strong><p>@t.NombreBarbero · @string.Join(", ",t.Servicios.Select(x=>x.Nombre))</p></div><div><span class="badge">@t.Estado</span><p>UYU @t.Total.ToString("N2")</p>@if(proximo){<button class="secondary" disabled="@Ocupado" @onclick="()=>Cancelar(t)">Cancelar turno</button>}</div></article>
+}
+@if(!Lista.Any(x=>(x.Inicio>DateTime.UtcNow.AddHours(-3)&&x.Estado=="Confirmado")==proximo)){<p>No hay turnos en esta sección.</p>}
+}
+@code{
+List<TurnoDto> Lista=[];
+protected override Task OnInitializedAsync()=>Ejecutar(Cargar);
+async Task Cargar()=>Lista=await Api.Get<List<TurnoDto>>("api/turnos");
+async Task Cancelar(TurnoDto t){if(await JS.InvokeAsync<bool>("confirm","¿Cancelar este turno?"))await Ejecutar(async()=>{await Api.Put($"api/turnos/{t.Id}/estado",new EstadoDto{Estado="Cancelado"});await Cargar();Mensaje="Turno cancelado.";});}
+}

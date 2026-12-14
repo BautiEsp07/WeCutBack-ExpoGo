@@ -1,0 +1,52 @@
+@inherits PaginaBase
+@inject ApiService Api
+<details class="schedule-exceptions" @key="BarberoId">
+    <summary>Excepciones</summary>
+    <p>Marcá las fechas en las que no vas a trabajar y guardá las excepciones. Para volver a atender ese día, desmarcalo y guardá.</p>
+    <Avisos Error="@Error" Mensaje="@Mensaje" Ocupado="@Ocupado" />
+    <div class="exception-calendar" aria-label="Calendario de días sin atención">
+        <div class="calendar-heading">
+            <button type="button" class="secondary" aria-label="Mes anterior" disabled="@(Ocupado || Mes <= new DateOnly(Hoy.Year, Hoy.Month, 1))" @onclick="()=>CambiarMes(-1)">←</button>
+            <h2 aria-live="polite">@Mes.ToString("MMMM yyyy", Cultura)</h2>
+            <button type="button" class="secondary" aria-label="Mes siguiente" disabled="@(Ocupado || Mes.Year == 9999 && Mes.Month == 12)" @onclick="()=>CambiarMes(1)">→</button>
+        </div>
+        <div class="calendar-weekdays" aria-hidden="true">
+            @foreach (var dia in new[] { "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom" }) { <span>@dia</span> }
+        </div>
+        <div class="calendar-days" role="group" aria-label="Seleccionar fechas sin atención">
+            @for (var espacio = 0; espacio < ((int)Mes.DayOfWeek + 6) % 7; espacio++) { <span aria-hidden="true"></span> }
+            @for (var numero = 1; numero <= DateTime.DaysInMonth(Mes.Year, Mes.Month); numero++)
+            {
+                var fecha = new DateOnly(Mes.Year, Mes.Month, numero);
+                <button @key="fecha" type="button" class="calendar-day" aria-label="@fecha.ToString("dddd d 'de' MMMM 'de' yyyy", Cultura)" aria-pressed="@(Fechas.Contains(fecha) ? "true" : "false")" disabled="@(Ocupado || fecha < Hoy)" @onclick="()=>Alternar(fecha)">@numero</button>
+            }
+        </div>
+        <p class="calendar-selection" role="status">@Fechas.Count @(Fechas.Count == 1 ? "fecha sin atención seleccionada." : "fechas sin atención seleccionadas.")</p>
+    </div>
+    <button type="button" disabled="@Ocupado" @onclick="Guardar">Guardar excepciones</button>
+</details>
+@code {
+    [Parameter] public int BarberoId { get; set; }
+    private static readonly System.Globalization.CultureInfo Cultura = new("es-UY");
+    private HashSet<DateOnly> Fechas = [];
+    private DateOnly Mes;
+    private DateOnly Hoy => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3));
+    protected override Task OnParametersSetAsync() => Ejecutar(async () =>
+    {
+        Fechas = [];
+        Mes = new(Hoy.Year, Hoy.Month, 1);
+        Fechas = (await Api.Get<List<DateOnly>>($"api/barberos/{BarberoId}/excepciones")).ToHashSet();
+    });
+    private void CambiarMes(int meses) => Mes = Mes.AddMonths(meses);
+    private void Alternar(DateOnly fecha)
+    {
+        if (Ocupado || fecha < Hoy) return;
+        if (!Fechas.Add(fecha)) Fechas.Remove(fecha);
+        Mensaje = null;
+    }
+    private Task Guardar() => Ejecutar(async () =>
+    {
+        await Api.Put($"api/barberos/{BarberoId}/excepciones", Fechas.Order().ToArray());
+        Mensaje = "Excepciones guardadas.";
+    });
+}

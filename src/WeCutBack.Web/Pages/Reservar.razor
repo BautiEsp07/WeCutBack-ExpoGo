@@ -1,0 +1,56 @@
+@page "/reservar"
+@attribute [Authorize]
+@inherits PaginaBase
+@inject ApiService Api
+@inject Sesion Sesion
+<h1>Agenda tu turno</h1>
+<ol class="steps"><li class="@(Paso==1?"current":"")">01 · Servicios</li><li class="@(Paso==2?"current":"")">02 · Barbero</li><li class="@(Paso==3?"current":"")">03 · Fecha y hora</li></ol>
+<Avisos Error="@Error" Ocupado="@Ocupado"/>
+@if(Sesion.Actual?.Usuario.Rol=="Administrador"){
+<label class="narrow">Reservar para<select @bind="ClienteId"><option value="0">Mi cuenta</option>@foreach(var u in Usuarios){<option value="@u.Id">@u.Nombre · @u.Email</option>}</select></label>
+}
+@if(Paso==1){
+<h2>Seleccioná uno o más servicios</h2>
+<div class="choices">@foreach(var s in Servicios){<label class="choice"><input type="checkbox" checked="@Seleccionados.Contains(s.Id)" @onchange="()=>Alternar(s.Id)"/><span><strong>@s.Nombre</strong><small>@s.Descripcion</small><small>@s.DuracionMinutos min · UYU @s.Precio.ToString("N2")</small></span></label>}</div>
+<p>Total: UYU @Servicios.Where(x=>Seleccionados.Contains(x.Id)).Sum(x=>x.Precio).ToString("N2")</p>
+<button disabled="@(Seleccionados.Count==0||Ocupado)" @onclick="()=>Paso=2">Elegir barbero →</button>
+}
+@if(Paso==2){
+<h2>Elegí tu barbero</h2>
+<div class="choices">@foreach(var b in Barberos.Where(b=>Seleccionados.All(id=>b.Servicios.Any(s=>s.ServicioId==id&&s.Activo)))){
+<button class="choice @(BarberoId==b.Id?"selected":"")" @onclick="()=>ElegirBarbero(b)">@if(b.FotoUrl is not null){<img class="avatar" src="@Api.Imagen(b.FotoUrl)" alt="@b.Nombre"/>}<span>@b.Nombre<small>@Duracion(b) minutos</small></span></button>}
+</div>
+<div class="actions"><button class="secondary" @onclick="()=>Paso=1">← Servicios</button><button disabled="@(BarberoId==0||Ocupado)" @onclick="Siguiente">Elegir horario →</button></div>
+}
+@if(Paso==3){
+<h2>Fecha y horario</h2>
+<label class="narrow">Fecha<InputDate @bind-Value="Fecha" @bind-Value:after="CargarHorarios" disabled="@Ocupado" min="@DateTime.UtcNow.AddHours(-3).ToString("yyyy-MM-dd")"/></label>
+<p>@Barberos.SingleOrDefault(x=>x.Id==BarberoId)?.Nombre · @Disponibilidad?.Duracion minutos · UYU @Disponibilidad?.Total.ToString("N2")</p>
+<div class="slots">@foreach(var hora in Disponibilidad?.Horarios??[]){<button class="@(Inicio==hora?"selected":"secondary")" @onclick="()=>Inicio=hora">@hora.ToString("HH:mm")</button>}</div>
+@if(!Ocupado&&Disponibilidad?.Horarios.Count==0){<p role="status">@(Disponibilidad.Aviso ?? "No hay horarios disponibles para esta fecha.")</p>}
+<div class="actions"><button class="secondary" @onclick="()=>Paso=2">← Barberos</button><button disabled="@(Inicio is null||Ocupado)" @onclick="Confirmar">Confirmar turno</button></div>
+}
+@if(Confirmado is not null){
+<Modal Titulo="Tu turno quedó agendado" Cerrar="()=>{Confirmado=null;Paso=1;}">
+<p>@Confirmado.Inicio.ToString("dd/MM/yyyy") · @Confirmado.Inicio.ToString("HH:mm") a @Confirmado.Fin.ToString("HH:mm")</p>
+<p>@Confirmado.NombreBarbero</p><p>@string.Join(", ",Confirmado.Servicios.Select(x=>x.Nombre))</p>
+<p>@((Confirmado.Fin-Confirmado.Inicio).TotalMinutes) minutos · UYU @Confirmado.Total.ToString("N2")</p>
+<p>Gracias por confiar en We Cut Back.</p>
+</Modal>
+}
+@code{
+int Paso=1,BarberoId;HashSet<int> Seleccionados=[];List<ServicioDto> Servicios=[];List<BarberoDto> Barberos=[];
+int ClienteId;List<UsuarioDto> Usuarios=[];
+DateTime Fecha=DateTime.UtcNow.AddHours(-3).Date;DateTime? Inicio;DisponibilidadDto? Disponibilidad;TurnoDto? Confirmado;
+protected override Task OnInitializedAsync()=>Ejecutar(async()=>{Servicios=await Api.Get<List<ServicioDto>>("api/servicios");Barberos=await Api.Get<List<BarberoDto>>("api/barberos");if(Sesion.Actual?.Usuario.Rol=="Administrador")Usuarios=await Api.Get<List<UsuarioDto>>("api/auth/usuarios");});
+void Alternar(int id){if(!Seleccionados.Add(id))Seleccionados.Remove(id);BarberoId=0;Inicio=null;}
+int Duracion(BarberoDto b)=>Servicios.Where(s=>Seleccionados.Contains(s.Id)).Sum(s=>b.Servicios.Single(x=>x.ServicioId==s.Id).DuracionMinutos??s.DuracionMinutos);
+void ElegirBarbero(BarberoDto b){BarberoId=b.Id;Inicio=null;}
+async Task Siguiente(){Paso=3;await CargarHorarios();}
+Task CargarHorarios()=>Ejecutar(LeerHorarios);
+async Task LeerHorarios(){Inicio=null;Disponibilidad=null;Disponibilidad=await Api.Get<DisponibilidadDto>($"api/turnos/disponibilidad?barberoId={BarberoId}&fecha={Fecha:yyyy-MM-dd}&"+string.Join("&",Seleccionados.Select(x=>"servicios="+x)));}
+Task Confirmar()=>Ejecutar(async()=>{
+try{Confirmado=await Api.Post<TurnoDto>("api/turnos",new CrearTurnoDto{BarberoId=BarberoId,Inicio=Inicio!.Value,Servicios=Seleccionados.ToArray(),UsuarioId=ClienteId==0?null:ClienteId});await LeerHorarios();}
+catch(HttpRequestException ex)when(ex.StatusCode==System.Net.HttpStatusCode.Conflict){await LeerHorarios();throw;}
+});
+}

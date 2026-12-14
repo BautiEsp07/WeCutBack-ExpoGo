@@ -1,0 +1,15 @@
+@page "/carrito"
+@inherits PaginaBase
+@inject CarritoService CarritoService
+@inject ApiService Api
+<h1>Carrito</h1><Avisos Error="@Error" Mensaje="@Mensaje" Ocupado="@Ocupado"/>
+@foreach(var l in CarritoService.Lineas){<article class="list-row"><div><h2>@l.Producto.Nombre</h2><p>UYU @l.Producto.Precio.ToString("N2") por unidad</p></div><label>Cantidad<InputNumber @bind-Value="l.Cantidad" @bind-Value:after="CarritoService.Guardar" min="1" max="@l.Producto.Stock"/></label><strong>UYU @((l.Cantidad*l.Producto.Precio).ToString("N2"))</strong><button class="secondary" @onclick="()=>Eliminar(l)">Eliminar</button></article>}
+@if(CarritoService.Lineas.Count==0){<p>Tu carrito está vacío.</p><a href="/productos">Ver productos</a>}
+else{<h2>Total: UYU @CarritoService.Total.ToString("N2")</h2><p>Pago y retiro en el local. El pedido quedará pendiente de pago.</p><AuthorizeView><Authorized><button disabled="@Ocupado" @onclick="Comprar">Confirmar compra</button></Authorized><NotAuthorized><a class="button" href="/login">Ingresar para comprar</a></NotAuthorized></AuthorizeView>}
+@if(Confirmado is not null){<Modal Titulo="Pedido registrado" Cerrar="()=>Confirmado=null"><p>Pedido #@Confirmado.Id · UYU @Confirmado.Total.ToString("N2")</p><p>Pendiente de pago. Pagá y retirá en el local.</p><a href="/compras">Mis compras</a></Modal>}
+@code{
+PedidoDto? Confirmado;
+protected override Task OnInitializedAsync()=>Ejecutar(CarritoService.Cargar);
+async Task Eliminar(LineaCarrito linea){CarritoService.Lineas.Remove(linea);await CarritoService.Guardar();}
+Task Comprar()=>Ejecutar(async()=>{Confirmado=await Api.Post<PedidoDto>("api/pedidos",new CrearPedidoDto{Lineas=CarritoService.Lineas.Select(x=>new LineaPedidoDto{ProductoId=x.Producto.Id,Cantidad=x.Cantidad}).ToList()});await CarritoService.Vaciar();});
+}

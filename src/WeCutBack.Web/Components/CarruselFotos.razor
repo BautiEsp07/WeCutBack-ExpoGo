@@ -1,0 +1,86 @@
+@inject ApiService Api
+@implements IDisposable
+
+@if (Imagenes.Count > 0)
+{
+    <section id="galeria" class="editorial-gallery reveal" aria-labelledby="galeria-titulo"
+             aria-roledescription="carrusel" @onkeydown="NavegarConTeclado">
+        <div class="gallery-visual" @ontouchstart="IniciarDeslizamiento" @ontouchend="TerminarDeslizamiento">
+            <figure id="foto-galeria" class="gallery-frame">
+                <img @key="Actual.Id" src="@Api.Imagen(Actual.ImagenUrl)" alt="@Actual.TextoAlternativo"
+                     loading="lazy" decoding="async" />
+                <figcaption>@Actual.TextoAlternativo</figcaption>
+            </figure>
+            <span class="gallery-photo-number" aria-hidden="true">@((Indice + 1).ToString("D2"))</span>
+        </div>
+        <div class="gallery-content">
+            <div class="gallery-heading">
+                <p class="eyebrow">LOS CORTES / LA GALERÍA</p>
+                <h2 id="galeria-titulo">El detalle<br />hace el corte.</h2>
+                <p>Textura, forma y color.<br />Mirá nuestros trabajos de cerca.</p>
+            </div>
+            <div class="gallery-controls">
+                <span class="gallery-counter" aria-live="polite" aria-atomic="true">
+                    <span class="visually-hidden">Fotografía </span>@((Indice + 1).ToString("D2"))
+                    <span aria-hidden="true"> / </span><span class="visually-hidden"> de </span>@Imagenes.Count.ToString("D2")
+                </span>
+                <div class="gallery-arrows">
+                    <button type="button" aria-label="Fotografía anterior" aria-controls="foto-galeria"
+                            disabled="@(Imagenes.Count < 2)" @onclick="Anterior"><span aria-hidden="true">←</span></button>
+                    <button type="button" aria-label="Fotografía siguiente" aria-controls="foto-galeria"
+                            disabled="@(Imagenes.Count < 2)" @onclick="Siguiente"><span aria-hidden="true">→</span></button>
+                </div>
+            </div>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<ImagenDto> Imagenes { get; set; } = [];
+    private int Indice;
+    private double? InicioTacto;
+    private System.Threading.Timer? Temporizador;
+    private bool Descartado;
+    private static readonly TimeSpan Intervalo = TimeSpan.FromSeconds(5);
+    private ImagenDto Actual => Imagenes[Indice];
+
+    protected override void OnInitialized() => Temporizador = new(AvanzarAutomaticamente, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+    protected override void OnParametersSet()
+    {
+        Indice = Math.Clamp(Indice, 0, Math.Max(0, Imagenes.Count - 1));
+        ReiniciarTemporizador();
+    }
+    private void ReiniciarTemporizador()
+    {
+        if (!Descartado) Temporizador?.Change(Imagenes.Count > 1 ? Intervalo : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+    }
+    private void AvanzarAutomaticamente(object? estado) => _ = InvokeAsync(() =>
+    {
+        if (Descartado || Imagenes.Count < 2) return;
+        Siguiente();
+        StateHasChanged();
+    });
+    private void Anterior() { if (Imagenes.Count > 0) Indice = (Indice - 1 + Imagenes.Count) % Imagenes.Count; ReiniciarTemporizador(); }
+    private void Siguiente() { if (Imagenes.Count > 0) Indice = (Indice + 1) % Imagenes.Count; ReiniciarTemporizador(); }
+
+    public void Dispose() { Descartado = true; Temporizador?.Dispose(); }
+
+    private void NavegarConTeclado(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowLeft") Anterior();
+        if (e.Key == "ArrowRight") Siguiente();
+    }
+
+    private void IniciarDeslizamiento(TouchEventArgs e) => InicioTacto = e.Touches.Length == 1 ? e.Touches[0].ClientX : null;
+
+    private void TerminarDeslizamiento(TouchEventArgs e)
+    {
+        if (InicioTacto.HasValue && e.ChangedTouches.Length > 0)
+        {
+            var distancia = e.ChangedTouches[0].ClientX - InicioTacto.Value;
+            if (distancia > 60) Anterior();
+            else if (distancia < -60) Siguiente();
+        }
+        InicioTacto = null;
+    }
+}

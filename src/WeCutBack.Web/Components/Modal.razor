@@ -1,0 +1,4 @@
+<div class="overlay"><section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+<h2 id="modal-title">@Titulo</h2>@ChildContent<button @onclick="Cerrar">Cerrar</button>
+</section></div>
+@code{[Parameter]public string Titulo{get;set;}="";[Parameter]public RenderFragment? ChildContent{get;set;}[Parameter]public EventCallback Cerrar{get;set;}}

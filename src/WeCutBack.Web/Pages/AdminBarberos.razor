@@ -1,0 +1,13 @@
+@page "/admin/barberos"
+@attribute [Authorize(Roles="Administrador")]
+@inherits PaginaBase
+@inject ApiService Api
+<a href="/admin">← Administración</a><h1>Gestión de barberos</h1><Avisos Error="@Error" Mensaje="@Mensaje" Ocupado="@Ocupado"/>
+<button @onclick="Nuevo">Agregar barbero</button>
+@foreach(var b in Lista){<article class="list-row"><div><strong>@b.Nombre</strong><p>@b.Email</p></div><span>@(b.Activo?"Activo":"Inactivo")</span><button class="secondary" @onclick="()=>Editar(b)">Editar</button></article>}
+@if(Editando){<EditForm Model="@Datos" OnValidSubmit="Guardar" class="form"><DataAnnotationsValidator/><ValidationSummary/><h2>@(Id==0?"Crear cuenta de barbero":"Editar barbero")</h2>
+<label>Nombre<InputText @bind-Value="Datos.Nombre"/></label><label>Correo<InputText @bind-Value="Datos.Email" type="email"/></label>
+@if(Id==0){<label>Contraseña inicial<InputText @bind-Value="Datos.Password" type="password"/></label><p>Se crearán horarios de lunes a viernes de 10:00 a 20:00. Luego podés configurarlos y activar el sábado.</p>}
+<CargarImagen Cargada="url=>Datos.FotoUrl=url"/><label>URL de fotografía<InputText @bind-Value="Datos.FotoUrl"/></label><label class="inline"><InputCheckbox @bind-Value="Datos.Activo"/>Activo</label><button disabled="@Ocupado">Guardar</button><button class="secondary" type="button" @onclick="()=>Editando=false">Cerrar edición</button>
+</EditForm>}
+@code{List<BarberoDto> Lista=[];bool Editando;int Id;GuardarBarberoDto Datos=new();protected override Task OnInitializedAsync()=>Ejecutar(Cargar);async Task Cargar()=>Lista=await Api.Get<List<BarberoDto>>("api/barberos?todos=true");void Nuevo(){Id=0;Datos=new();Editando=true;}void Editar(BarberoDto b){Id=b.Id;Datos=new(){Nombre=b.Nombre,Email=b.Email,FotoUrl=b.FotoUrl,Activo=b.Activo,Password="NoSeModifica123"};Editando=true;}Task Guardar()=>Ejecutar(async()=>{if(Id==0)await Api.Post<int>("api/barberos",Datos);else await Api.Put($"api/barberos/{Id}",Datos);await Cargar();Editando=false;Mensaje="Barbero guardado.";});}

@@ -1,0 +1,7 @@
+@page "/productos/{Id:int}"
+@inherits PaginaBase
+@inject ApiService Api
+@inject CarritoService Carrito
+<a href="/productos">← Productos</a><Avisos Error="@Error" Mensaje="@Mensaje" Ocupado="@Ocupado"/>
+@if(Datos is not null){<div class="product-detail"><img src="@Api.Imagen(Datos.ImagenUrl)" alt="@Datos.Nombre"/><div><h1>@Datos.Nombre</h1><p>@Datos.Descripcion</p><h2>UYU @Datos.Precio.ToString("N2")</h2><p>Stock disponible: @Datos.Stock</p><label>Cantidad<InputNumber @bind-Value="Cantidad" min="1" max="@Datos.Stock"/></label><button disabled="@(Datos.Stock==0||Cantidad<1||Cantidad>Datos.Stock||Ocupado)" @onclick="Agregar">Agregar al carrito</button><p><a href="/carrito">Ver carrito</a></p></div></div>}
+@code{[Parameter]public int Id{get;set;}ProductoDto? Datos;int Cantidad=1;protected override Task OnParametersSetAsync()=>Ejecutar(async()=>Datos=await Api.Get<ProductoDto>($"api/productos/{Id}"));Task Agregar()=>Ejecutar(async()=>{await Carrito.Agregar(Datos!,Cantidad);Mensaje="Producto agregado al carrito.";});}

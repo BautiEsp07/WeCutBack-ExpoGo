@@ -1,0 +1,5 @@
+@inject ApiService Api
+<label>Cargar imagen (PNG, JPEG o WebP, hasta 5 MB)<InputFile OnChange="Subir" accept="image/png,image/jpeg,image/webp"/></label>
+@if(Error is not null){<p class="error">@Error</p>}
+@if(Ocupado){<p>Subiendo imagen…</p>}
+@code{[Parameter]public EventCallback<string> Cargada{get;set;}string? Error;bool Ocupado;async Task Subir(InputFileChangeEventArgs e){Ocupado=true;Error=null;try{await Cargada.InvokeAsync(await Api.Subir(e.File));}catch(Exception ex){Error=ex.Message;}finally{Ocupado=false;}}}

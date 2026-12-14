@@ -1,0 +1,4 @@
+@if(!string.IsNullOrEmpty(Error)){<div class="error" role="alert">@Error</div>}
+@if(!string.IsNullOrEmpty(Mensaje)){<div class="success" role="status">@Mensaje</div>}
+@if(Ocupado){<p role="status">Procesando…</p>}
+@code{[Parameter]public string? Error{get;set;}[Parameter]public string? Mensaje{get;set;}[Parameter]public bool Ocupado{get;set;}}

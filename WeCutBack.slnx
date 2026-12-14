@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="WeCutBack.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/WeCutBack.Api/WeCutBack.Api.csproj" />
+    <Project Path="src/WeCutBack.Web/WeCutBack.Web.csproj" />
+  </Folder>
+</Solution>

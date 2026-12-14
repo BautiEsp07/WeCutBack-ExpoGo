@@ -1,0 +1,48 @@
+@page "/agenda"
+@page "/horarios"
+@page "/configuracion"
+@attribute [Authorize(Roles="Barbero,Administrador")]
+@inherits PaginaBase
+@implements IDisposable
+@inject ApiService Api
+@inject Sesion Sesion
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+<h1>@Titulo</h1><Avisos Error="@Error" Mensaje="@Mensaje" Ocupado="@Ocupado"/>
+@if(Admin){<label class="narrow">Barbero<select @bind="Id" @bind:after="Cargar"><option value="0">Seleccionar</option>@foreach(var b in Barberos){<option value="@b.Id">@b.Nombre</option>}</select></label>}
+@if(Id>0){
+@if(Modo=="agenda"){
+<div class="date-nav"><button class="secondary" aria-label="Día anterior" @onclick="()=>Mover(-1)">←</button><h2>@Fecha.ToString("dddd dd/MM/yyyy",new System.Globalization.CultureInfo("es-UY"))</h2><button class="secondary" aria-label="Día siguiente" @onclick="()=>Mover(1)">→</button></div>
+@if(Turnos.Count==0){<p>No hay turnos agendados para ese día.</p>}
+@foreach(var t in Turnos){<article class="list-row"><div><strong>@t.Inicio.ToString("HH:mm") — @t.Fin.ToString("HH:mm") · @t.NombreCliente</strong><p>@string.Join(", ",t.Servicios.Select(x=>x.Nombre))</p></div><span class="badge">@t.Estado</span>
+@if(Admin&&t.Estado=="Confirmado"){<div class="actions"><button class="secondary" disabled="@Ocupado" @onclick='()=>Estado(t,"Cancelado")'>Cancelar</button><button disabled="@Ocupado" @onclick='()=>Estado(t,"Completado")'>Completar</button></div>}</article>}
+@if(Admin){<a class="button" href="/reservar">Agendar nuevo turno</a>}
+}
+@if(Modo=="horarios"){<p>Lunes a viernes obligatorios. Sábado opcional. Domingo cerrado.</p>
+@foreach(var h in Horarios){<div class="schedule-row"><strong>@Dias[h.DiaSemana-1]</strong><label>Entrada<input type="time" value="@h.HoraInicio.ToString(@"hh\:mm")" @onchange="e=>h.HoraInicio=TimeSpan.Parse(e.Value!.ToString()!)"/></label><label>Salida<input type="time" value="@h.HoraFin.ToString(@"hh\:mm")" @onchange="e=>h.HoraFin=TimeSpan.Parse(e.Value!.ToString()!)"/></label>@if(h.DiaSemana==6){<label class="inline"><input type="checkbox" @bind="h.Activo"/>Trabaja sábado</label>}</div>}
+<ExcepcionesHorario BarberoId="@Id" />
+<button disabled="@Ocupado" @onclick="GuardarHorarios">Guardar horarios</button>}
+@if(Modo=="configuracion"){<label class="narrow">Intervalo entre inicios (minutos)<InputNumber @bind-Value="Config.IntervaloTurnosMinutos" min="5" max="240" step="5"/></label><p>La duración se suma por servicio. Vacío utiliza la duración general.</p>
+@foreach(var d in Config.Servicios){<div class="schedule-row"><label class="inline"><input type="checkbox" @bind="d.Activo"/>@Servicios.SingleOrDefault(x=>x.Id==d.ServicioId)?.Nombre</label><label>Duración personalizada<InputNumber @bind-Value="d.DuracionMinutos" min="5" max="480" step="5"/></label></div>}
+<button disabled="@Ocupado" @onclick="GuardarConfiguracion">Guardar configuración</button>}
+}
+@code{
+string[] Dias=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+string Modo=>Nav.Uri.Split('/').Last();string Titulo=>Modo=="agenda"?"Mi agenda":Modo=="horarios"?"Mis horarios":"Servicios y duración";
+bool Admin=>Sesion.Actual?.Usuario.Rol=="Administrador";
+int Id;DateTime Fecha=DateTime.UtcNow.AddHours(-3).Date;List<BarberoDto> Barberos=[];List<ServicioDto> Servicios=[];List<HorarioDto> Horarios=[];List<TurnoDto> Turnos=[];ConfiguracionDto Config=new();
+protected override void OnInitialized()=>Nav.LocationChanged+=CambiarRuta;
+void CambiarRuta(object? sender,LocationChangedEventArgs args)
+{
+    if(Nav.ToBaseRelativePath(args.Location).Split('?', '#')[0] is "agenda" or "horarios" or "configuracion")
+        _=InvokeAsync(StateHasChanged);
+}
+public void Dispose()=>Nav.LocationChanged-=CambiarRuta;
+protected override Task OnParametersSetAsync()=>Ejecutar(async()=>{Barberos=await Api.Get<List<BarberoDto>>("api/barberos?todos=true");Servicios=await Api.Get<List<ServicioDto>>("api/servicios?todos=true");if(!Admin)Id=Barberos.SingleOrDefault(x=>x.UsuarioId==Sesion.Actual?.Usuario.Id)?.Id??0;else if(Id==0)Id=Barberos.FirstOrDefault()?.Id??0;await Leer();});
+Task Cargar()=>Ejecutar(Leer);
+async Task Leer(){if(Id==0)return;Horarios=await Api.Get<List<HorarioDto>>($"api/barberos/{Id}/horarios");Turnos=await Api.Get<List<TurnoDto>>($"api/turnos?barberoId={Id}&fecha={Fecha:yyyy-MM-dd}");var b=Barberos.Single(x=>x.Id==Id);Config=new(){IntervaloTurnosMinutos=b.IntervaloTurnosMinutos,Servicios=Servicios.Select(s=>b.Servicios.SingleOrDefault(x=>x.ServicioId==s.Id)??new DuracionDto{ServicioId=s.Id,Activo=false}).ToList()};}
+async Task Mover(int dias){Fecha=Fecha.AddDays(dias);await Cargar();}
+Task GuardarHorarios()=>Ejecutar(async()=>{await Api.Put($"api/barberos/{Id}/horarios",Horarios);Mensaje="Horarios guardados.";});
+Task GuardarConfiguracion()=>Ejecutar(async()=>{await Api.Put($"api/barberos/{Id}/configuracion",Config);Mensaje="Configuración guardada. Los turnos existentes mantienen su duración.";Barberos=await Api.Get<List<BarberoDto>>("api/barberos?todos=true");});
+async Task Estado(TurnoDto t,string estado){if(await JS.InvokeAsync<bool>("confirm","¿Cambiar el turno a "+estado+"?"))await Ejecutar(async()=>{await Api.Put($"api/turnos/{t.Id}/estado",new EstadoDto{Estado=estado});await Leer();});}
+}

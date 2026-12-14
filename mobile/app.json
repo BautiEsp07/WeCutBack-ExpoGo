@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "We Cut Back",
+    "slug": "wecutback-mobile",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "android": { "package": "uy.wecutback.mobile" },
+    "ios": { "bundleIdentifier": "uy.wecutback.mobile", "supportsTablet": true }
+  }
+}

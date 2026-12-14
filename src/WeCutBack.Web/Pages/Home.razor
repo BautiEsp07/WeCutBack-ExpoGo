@@ -1,0 +1,128 @@
+@page "/"
+@inherits PaginaBase
+@implements IAsyncDisposable
+@inject ApiService Api
+@inject IJSRuntime JS
+
+<PageTitle>We Cut Back · Barbería</PageTitle>
+<div class="home-experience" @ref="Contenedor">
+    <section class="editorial-hero" aria-labelledby="inicio-titulo">
+        @if (Imagenes.Count > 0)
+        {
+            <div class="hero-image">
+                <img src="@Api.Imagen(Imagenes[0].ImagenUrl)" alt="@Imagenes[0].TextoAlternativo"
+                     fetchpriority="high" decoding="async" />
+            </div>
+        }
+        <div class="hero-content">
+            <p class="eyebrow hero-enter">WE CUT BACK / BARBERÍA</p>
+            <h1 id="inicio-titulo" class="hero-enter">We Cut<br /><span>Back.</span></h1>
+            <p class="hero-intro hero-enter">Cortes y barba.<br />Elegí tu estilo. Reservá tu turno.</p>
+            <div class="hero-actions hero-enter">
+                <a class="button" href="/reservar">Agendar un turno <span aria-hidden="true">↗</span></a>
+                <a class="hero-secondary" href="/productos">Ver productos <span aria-hidden="true">↗</span></a>
+            </div>
+        </div>
+        <div class="hero-bottom">
+            @if (FotosGaleria.Count > 0)
+            {
+                <a href="#galeria" class="hero-scroll">Explorar los cortes <span aria-hidden="true">↓</span></a>
+            }
+            @if (Imagenes.Count > 0)
+            {
+                <span class="hero-photo-label">01 / CORTE DESTACADO</span>
+            }
+        </div>
+    </section>
+
+    @if (Ocupado || Error is not null)
+    {
+        <div class="home-notice">
+            @if (Ocupado) { <p role="status">Cargando fotografías…</p> }
+            @if (Error is not null)
+            {
+                <p role="alert">No pudimos cargar las fotografías. Volvé a intentarlo.</p>
+                <button class="secondary" @onclick="CargarImagenes">Reintentar</button>
+            }
+        </div>
+    }
+    else if (Imagenes.Count == 0)
+    {
+        <p class="home-notice">Próximamente, más fotografías de nuestros cortes.</p>
+    }
+
+    @if (FotosGaleria.Count > 0)
+    {
+        <CarruselFotos Imagenes="@FotosGaleria" />
+    }
+
+    <section class="home-booking reveal" aria-labelledby="servicios-titulo">
+        <div class="booking-intro">
+            <p class="eyebrow">TU PRÓXIMA VISITA</p>
+            <h2 id="servicios-titulo">El próximo<br />corte es tuyo.</h2>
+            <p>Elegí tus servicios, tu barbero y el horario que te quede mejor.</p>
+            <a class="button" href="/reservar">Elegir mi turno <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="booking-details">
+            @if (Servicios.Count > 0)
+            {
+                <p class="eyebrow">SERVICIOS</p>
+                @foreach (var servicio in Servicios.Take(3))
+                {
+                    <a class="home-service" href="/reservar">
+                        <span><strong>@servicio.Nombre</strong><small>@servicio.DuracionMinutos min estimados</small></span>
+                        <span class="service-price">UYU @servicio.Precio.ToString("N0") <span aria-hidden="true">↗</span></span>
+                    </a>
+                }
+            }
+            <a class="home-shop-link" href="/productos"><span>Productos para tu rutina</span><span aria-hidden="true">↗</span></a>
+        </div>
+    </section>
+</div>
+
+@code {
+    private List<ImagenDto> Imagenes = [];
+    private List<ImagenDto> FotosGaleria = [];
+    private List<ServicioDto> Servicios = [];
+    private ElementReference Contenedor;
+    private IJSObjectReference? Modulo;
+    private IJSObjectReference? Animaciones;
+    private bool Descartado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarImagenes();
+        try { Servicios = await Api.Get<List<ServicioDto>>("api/servicios"); }
+        catch (HttpRequestException) { /* La reserva sigue disponible aunque falle la vista previa. */ }
+    }
+
+    private Task CargarImagenes() => Ejecutar(async () =>
+    {
+        var respuesta = await Api.Get<List<ImagenDto>>("api/imagenes-inicio");
+        Imagenes = respuesta.OrderBy(x => x.Orden).ThenBy(x => x.Id).ToList();
+        FotosGaleria = Imagenes.Skip(1).ToList();
+    });
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            Modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/home.js");
+            if (!Descartado)
+                Animaciones = await Modulo.InvokeAsync<IJSObjectReference>("observar", Contenedor);
+        }
+        catch (JSException) { /* La página sigue visible si las animaciones no están disponibles. */ }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Descartado = true;
+        if (Animaciones is not null)
+        {
+            await Animaciones.InvokeVoidAsync("dispose");
+            await Animaciones.DisposeAsync();
+        }
+        if (Modulo is not null) await Modulo.DisposeAsync();
+    }
+}

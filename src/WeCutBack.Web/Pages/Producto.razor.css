@@ -1,0 +1,4 @@
+.product-detail img {
+    object-fit: contain;
+    background: white;
+}

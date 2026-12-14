@@ -1,0 +1,5 @@
+{"version":"2.0.0","tasks":[
+{"label":"Compilar solución","type":"process","command":"dotnet","args":["build"],"problemMatcher":"$msCompile","group":{"kind":"build","isDefault":true}},
+{"label":"Ejecutar API","type":"process","command":"dotnet","args":["run","--project","src/WeCutBack.Api"],"problemMatcher":"$msCompile"},
+{"label":"Ejecutar Web","type":"process","command":"dotnet","args":["run","--project","src/WeCutBack.Web"],"problemMatcher":"$msCompile"}
+]}

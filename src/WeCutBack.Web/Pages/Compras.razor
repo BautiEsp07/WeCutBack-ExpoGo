@@ -1,0 +1,18 @@
+@page "/compras"
+@attribute [Authorize]
+@inherits PaginaBase
+@inject ApiService Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+<h1>@(Administrar?"Gestión de pedidos":"Mis compras")</h1><Avisos Error="@Error" Ocupado="@Ocupado"/>
+@foreach(var p in Lista){<article class="order"><div class="list-row"><h2>Pedido #@p.Id</h2><span>@p.FechaUtc.AddHours(-3).ToString("dd/MM/yyyy HH:mm")</span><span class="badge">@p.Estado</span></div>
+@foreach(var d in p.Detalles){<p>@d.Cantidad × @d.Nombre — UYU @d.Precio.ToString("N2")</p>}<strong>Total UYU @p.Total.ToString("N2")</strong>
+@if(Administrar){<AuthorizeView Roles="Administrador"><Authorized>@if(p.Estado=="PendienteDePago"){<div class="actions"><button disabled="@Ocupado" @onclick='()=>Estado(p,"Entregado")'>Marcar pagado y entregado</button><button class="secondary" disabled="@Ocupado" @onclick='()=>Estado(p,"Cancelado")'>Cancelar y devolver stock</button></div>}</Authorized></AuthorizeView>}</article>}
+@if(!Ocupado&&Lista.Count==0){<p>No hay pedidos.</p>}
+@code{
+[Parameter] public bool Administrar {get;set;}
+List<PedidoDto> Lista=[];
+protected override Task OnParametersSetAsync()=>Ejecutar(Cargar);
+async Task Cargar()=>Lista=await Api.Get<List<PedidoDto>>("api/pedidos?todos="+Administrar);
+async Task Estado(PedidoDto p,string estado){if(await JS.InvokeAsync<bool>("confirm","¿Cambiar el pedido a "+estado+"?"))await Ejecutar(async()=>{await Api.Put($"api/pedidos/{p.Id}/estado",new EstadoDto{Estado=estado});await Cargar();});}
+}

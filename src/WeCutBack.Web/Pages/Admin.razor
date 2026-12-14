@@ -1,0 +1,12 @@
+@page "/admin"
+@attribute [Authorize(Roles="Administrador")]
+<h1>Administración</h1><div class="admin-links">
+<a href="/admin/barberos"><h2>Barberos</h2><p>Cuentas, fotografías y estado</p></a>
+<a href="/horarios"><h2>Horarios</h2><p>Jornadas de cada barbero</p></a>
+<a href="/agenda"><h2>Turnos</h2><p>Agenda y estados</p></a>
+<a href="/configuracion"><h2>Servicios por barbero</h2><p>Intervalos y duración</p></a>
+<a href="/admin/servicios"><h2>Servicios</h2><p>Precios, descripción y duración general</p></a>
+<a href="/admin/productos"><h2>Productos</h2><p>Catálogo y stock</p></a>
+<a href="/admin/pedidos"><h2>Pedidos</h2><p>Entregas y cancelaciones</p></a>
+<a href="/admin/imagenes"><h2>Imágenes de inicio</h2><p>Galería, orden y visibilidad</p></a>
+</div>

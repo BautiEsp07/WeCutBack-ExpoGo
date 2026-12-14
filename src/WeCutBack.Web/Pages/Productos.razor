@@ -1,0 +1,6 @@
+@page "/productos"
+@inherits PaginaBase
+@inject ApiService Api
+<h1>Productos</h1><Avisos Error="@Error" Ocupado="@Ocupado"/>
+<div class="products">@foreach(var p in Lista){<a class="product" href="@("/productos/"+p.Id)"><img src="@Api.Imagen(p.ImagenUrl)" alt="@p.Nombre"/><h2>@p.Nombre</h2><p>UYU @p.Precio.ToString("N2")</p><span class="badge">@(p.Stock>0?"Disponible":"Sin stock")</span></a>}</div>
+@code{List<ProductoDto> Lista=[];protected override Task OnInitializedAsync()=>Ejecutar(async()=>Lista=await Api.Get<List<ProductoDto>>("api/productos"));}

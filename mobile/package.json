@@ -1,0 +1,16 @@
+{
+  "name": "wecutback-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": { "start": "expo start --go --lan", "android": "expo start --go --lan --android", "check": "expo install --check" },
+  "engines": { "node": ">=22.13.0" },
+  "dependencies": {
+    "expo": "~58.0.0",
+    "expo-constants": "~58.0.16",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1"
+  }
+}

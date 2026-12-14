@@ -1,0 +1,124 @@
+/* Small decorative accents, confined to the home heading. */
+.home-heading {
+    position: relative;
+    isolation: isolate;
+    padding: 20px 0 28px;
+    border-bottom: 1px solid var(--linea);
+}
+
+.home-heading h1::after {
+    content: "";
+    display: block;
+    width: 52px;
+    height: 3px;
+    margin-top: 20px;
+    background: var(--terracota);
+}
+
+.home-particles {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.home-particles span {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--terracota);
+    opacity: .2;
+}
+
+.home-particles span:nth-child(1) { left: 3%; top: 9%; }
+.home-particles span:nth-child(2) { left: 38%; top: 16%; width: 3px; height: 3px; }
+.home-particles span:nth-child(3) { left: 52%; top: 67%; background: var(--azul); }
+.home-particles span:nth-child(4) { left: 67%; top: 10%; width: 4px; height: 4px; }
+.home-particles span:nth-child(5) { left: 83%; top: 30%; background: var(--azul); width: 3px; height: 3px; }
+.home-particles span:nth-child(6) { left: 97%; top: 78%; }
+
+.dropdown {
+    border-radius: 4px;
+    box-shadow: 0 10px 30px #164a6414;
+}
+
+nav > a {
+    position: relative;
+}
+
+nav > a::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -5px;
+    left: 0;
+    height: 2px;
+    background: var(--rosa);
+    transform: scaleX(0);
+    transform-origin: left;
+}
+
+nav > a:not(.active):focus-visible::after { transform: scaleX(1); }
+.product:focus-visible img { box-shadow: 0 8px 24px #164a641a; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { border-color: var(--terracota); }
+
+@media (hover: hover) and (pointer: fine) {
+    button:not(.link):not(:disabled):hover, .button:hover {
+        box-shadow: 0 5px 14px #7f4b4326;
+    }
+
+    .choice:not(:disabled):hover { border-color: var(--terracota); }
+    nav > a:not(.active):hover::after { transform: scaleX(1); }
+    .product:hover img { box-shadow: 0 8px 24px #164a641a; }
+    .product:hover h2, .admin-links a:hover { color: var(--terracota); }
+}
+
+/* Motion is opt-in to the visitor's system preference. No JavaScript loops. */
+@media (prefers-reduced-motion: no-preference) {
+    button, .button, .choice, .product img, .product h2, .admin-links a {
+        transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease,
+                    color 200ms ease, background-color 200ms ease, filter 200ms ease;
+    }
+
+    nav > a::after { transition: transform 200ms ease; }
+    input, textarea, select { transition: border-color 180ms ease; }
+
+    .home-heading > :not(.home-particles), .gallery figure, .product {
+        animation: soft-arrival 550ms ease-out backwards;
+    }
+
+    .home-heading .actions, .gallery figure:nth-child(2), .product:nth-child(2) { animation-delay: 80ms; }
+    .gallery figure:nth-child(3), .product:nth-child(3) { animation-delay: 160ms; }
+    .modal-panel, details[open] .dropdown { animation: soft-arrival 200ms ease-out; }
+
+    /* The particles settle within five seconds, leaving the page calm to read. */
+    .home-particles span { animation: particle-drift 4.8s ease-in-out; }
+    .home-particles span:nth-child(even) { animation-direction: reverse; }
+
+    @media (hover: hover) and (pointer: fine) {
+        button:not(.link):not(:disabled):hover, .button:hover { transform: translateY(-2px); }
+        .product:hover img { transform: translateY(-3px); }
+        button:not(.link):not(:disabled):active, .button:active { transform: translateY(0); }
+    }
+}
+
+@keyframes soft-arrival {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes particle-drift {
+    0%, 100% { transform: translate(0, 0); opacity: .2; }
+    50% { transform: translate(10px, -12px); opacity: .38; }
+}
+
+@media (max-width: 600px) {
+    .home-heading { padding-top: 8px; padding-bottom: 12px; }
+    .home-particles span:nth-child(n+5) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-particles { display: none; }
+}
